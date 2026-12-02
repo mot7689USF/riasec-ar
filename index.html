@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>우리 학교 탐험대 AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#18203f;--sub:#5a6286;--blue:#2747c9;--sun:#ffc83d;--coral:#ff5d4f;--card:#f3f5fc;--line:#dde2f2;--bg:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.jua{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,7vw,46px)}h2{font-size:clamp(25px,5vw,34px)}h3{font-size:21px}
+.band{padding:calc(84px + env(safe-area-inset-top)) max(5vw,16px) calc(28px + env(safe-area-inset-bottom))}
+.wrap{max-width:980px;margin:0 auto}
+.top{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--blue);color:#fff;padding:calc(12px + env(safe-area-inset-top)) max(5vw,16px) 12px;display:flex;gap:12px;align-items:center}
+.top .jua{font-size:22px;flex:1}
+.prog{display:flex;gap:5px}.prog i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.55)}.prog i.on{background:var(--sun);border-color:var(--sun)}
+button,a.btn{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:focus-visible,a:focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.btn{background:var(--blue);color:#fff}.sun{background:var(--sun);color:var(--ink)}.ghost{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+.lead{font-size:17px;color:var(--sub);max-width:62ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.note{font-size:13px;color:var(--sub)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:28px;align-items:center}
+.hero img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(24,32,63,.15)}
+.steps{margin:16px 0 0;padding-left:1.2em;color:var(--sub)}
+.screen[hidden],.sheet[hidden],[hidden]{display:none!important}
+/* AR */
+#arWrap{position:fixed;inset:0;z-index:1;background:#000;overflow:hidden}
+#arWrap a-scene{position:absolute;inset:0}
+.arui{position:fixed;left:0;right:0;z-index:10;padding:0 max(4vw,12px);pointer-events:none}
+.arui>*{pointer-events:auto}
+#arHint{top:calc(70px + env(safe-area-inset-top));display:flex;justify-content:center}
+#arHint div{background:rgba(255,255,255,.94);border-radius:16px;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:520px;text-align:center}
+#arBottom{bottom:calc(12px + env(safe-area-inset-bottom))}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chips button{background:rgba(255,255,255,.95);color:var(--ink);border:2px solid var(--line);min-height:44px;padding:6px 14px}
+.chips button.done{background:var(--sun);border-color:var(--sun)}
+#arBottom .row{justify-content:center;margin-top:10px}
+/* 2D */
+.map2d{position:relative;margin-top:14px}
+.map2d img{display:block;width:100%;height:auto;border-radius:14px}
+.spot{position:absolute;transform:translate(-50%,-100%);width:44px;height:52px;min-height:0;padding:0;border-radius:14px 14px 14px 14px;background:var(--coral);color:#fff;font-family:Jua;font-size:24px;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.spot.done{background:var(--sun);color:var(--ink)}
+@keyframes bob{50%{translate:0 -6px}}.spot:not(.done){animation:bob 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.spot{animation:none!important}}
+@media(max-width:600px){.spot{width:34px;height:40px;font-size:19px;border-radius:11px}}
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,16,40,.45)}
+.panel{background:#fff;width:min(560px,100%);border-radius:26px 26px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.who{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.ava{width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;font-family:Jua;font-size:22px}
+.say{background:var(--card);border-radius:18px;padding:14px 16px;font-size:17px;margin-bottom:14px}
+.opts{display:grid;gap:10px}
+.opts button{background:var(--card);color:var(--ink);border:2px solid var(--line);text-align:left;justify-content:flex-start;font-weight:400;padding:12px 16px}
+.flash{font-family:Jua;font-size:22px;color:var(--coral);margin:4px 0 12px}
+/* bag & result */
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:18px}
+.item{background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:8px;justify-items:center}
+.item.sel{border-color:var(--coral);background:#fff1ef}.item svg{width:56px;height:56px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+.fig{position:relative;min-height:330px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.code{font-family:Jua;font-size:clamp(56px,13vw,88px);line-height:1;color:var(--blue);letter-spacing:.04em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:22px}
+.card{background:var(--card);border-radius:20px;padding:18px}.card b{font-family:Jua;font-weight:400;font-size:20px}
+.bars{display:grid;gap:8px;margin-top:16px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}.bar span:last-child{text-align:right}
+.track{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.track i{display:block;height:100%;background:var(--blue)}
+details{background:var(--card);border-radius:20px;padding:6px 18px;margin-top:26px}
+summary{cursor:pointer;font-weight:800;padding:12px 0;min-height:44px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 18px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.diag{font-weight:800;color:var(--coral)}
+.scroll,pre{overflow-x:auto}pre{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.loading{position:fixed;inset:0;z-index:50;background:rgba(255,255,255,.96);display:grid;place-items:center;text-align:center;padding:24px}
+@media(max-width:760px){.hero,.res{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top"><span class="jua">우리 학교 탐험대</span><div class="prog" id="prog"></div></header>
+
+<section id="intro" class="screen band"><div class="wrap hero">
+  <div>
+    <h1>학교 곳곳에서 친구들이 너를 기다리고 있어!</h1>
+    <p class="lead">휴대폰으로 학교 지도를 비추면 친구들이 나타나요. 친구를 눌러서 고민을 함께 해결해 보세요. 정답은 없어요.</p>
+    <div class="row">
+      <button class="btn sun" id="startAR">AR로 시작하기</button>
+      <button class="btn ghost" id="start2D">카메라 없이 하기</button>
+    </div>
+    <ol class="steps">
+      <li>학교 지도를 인쇄해서 책상 위에 놓아요.</li>
+      <li>'AR로 시작하기'를 누르고 카메라를 허용해요.</li>
+      <li>지도 전체가 화면에 들어오게 비춰요. 휴대폰을 가로로 들고 살짝 비스듬히 비추면 친구들이 서 있는 모습이 잘 보여요.</li>
+    </ol>
+    <div class="row"><a class="btn ghost" href="map.png" target="_blank" rel="noopener">인쇄용 지도 열기</a><button class="btn ghost" id="demo">빠른 시연</button></div>
+    <p class="note">연구용 프로토타입 · 스텔스 평가: 아이에게는 검사라는 표시가 보이지 않고, 선택과 행동이 RIASEC 증거로 기록됩니다.</p>
+  </div>
+  <img src="map.png" alt="인쇄용 학교 지도">
+</div></section>
+
+<section id="play2d" class="screen band" hidden><div class="wrap">
+  <h2 class="pTitle">어디로 가 볼까?</h2>
+  <p class="lead pHint">가고 싶은 장소의 느낌표를 눌러 보세요.</p>
+  <div class="map2d" id="map2d"><img src="map.png" alt="학교 지도"></div>
+  <div class="chips" id="chips2d" style="margin-top:14px;justify-content:flex-start"></div>
+  <div class="row toBag" hidden><button class="btn sun">가방 챙기러 가기</button></div>
+</div></section>
+
+<div id="arLayer" hidden>
+  <div id="arWrap"></div>
+  <div class="arui" id="arHint"><div id="arHintText">학교 지도 전체가 화면에 들어오게 비춰 주세요</div></div>
+  <div class="arui" id="arBottom">
+    <div class="chips" id="chipsAR"></div>
+    <div class="row"><div class="toBag" hidden><button class="btn sun">가방 챙기러 가기</button></div><button class="btn ghost" id="exitAR">카메라 없이 계속하기</button></div>
+  </div>
+</div>
+
+<section id="bag" class="screen band" hidden><div class="wrap">
+  <h2>집에 가기 전에, 가방에 세 가지만 담을 수 있어!</h2>
+  <p class="lead">탐험하면서 본 물건 중에 가장 갖고 싶은 것 세 개를 골라 보세요.</p>
+  <div class="items" id="items"></div>
+  <div class="row"><button class="btn sun" id="finish" disabled>탐험 끝내기 (0/3)</button></div>
+</div></section>
+
+<section id="result" class="screen band" hidden><div class="wrap">
+  <div class="res">
+    <div>
+      <p class="jua" style="font-size:20px;color:var(--sub);margin:0">오늘 탐험에서 보인 너의 모습</p>
+      <div class="code" id="code"></div>
+      <p class="lead" id="codeLine"></p>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="fig" id="hexFig"><svg id="hex" role="img" aria-label="RIASEC 육각형 프로필"></svg></div>
+  </div>
+  <div class="cards" id="cards"></div>
+  <p class="note">유형 설명과 직업 예시는 시연용 예시 문구입니다.</p>
+  <div class="row"><button class="btn" id="again">처음으로</button></div>
+  <details id="teacher">
+    <summary>교사·연구자용 분석 보기</summary>
+    <p>관찰된 행동마다 유형(t)과 강도(w)를 기록해 원증거 벡터 <b>e</b>를 만들고, 포스터의 RIASEC 표(M)를 곱해 최종 점수 <b>s = e · M</b>을 구합니다.</p>
+    <div class="scroll"><table><thead><tr><th>관찰 행동</th><th>강도 w</th><th>의미</th></tr></thead><tbody>
+      <tr><td>장소 방문 순서</td><td>1.0 → 0.5</td><td>먼저 고른 장소일수록 자발적 관심이 크다고 봄</td></tr>
+      <tr><td>미션 선택</td><td>1.0</td><td>선택지 4개는 서로 다른 유형, 유형별로 4번씩 기회</td></tr>
+      <tr><td>더 둘러보기</td><td>0.5</td><td>미션 후 그 장소에 더 머문 행동</td></tr>
+      <tr><td>가방 물건</td><td>0.7</td><td>마지막에 고른 물건 3개</td></tr>
+      <tr><td>응답 시간</td><td>기록만</td><td>점수에는 넣지 않음 (망설임 분석용)</td></tr>
+    </tbody></table></div>
+    <h3>이번 플레이 결과</h3>
+    <div class="scroll"><table id="vec"></table></div>
+    <h3>증거 기록</h3>
+    <div class="scroll"><table id="log" style="min-width:560px"></table></div>
+    <h3>가중치 표 (포스터 값)</h3>
+    <div class="scroll"><table id="mat"></table></div>
+    <p class="note">행 합계는 모두 약 2이지만 S 행만 2.0451입니다. 포스터 값 중 하나가 오기일 수 있어 원 논문 값 확인이 필요합니다.</p>
+    <div class="row"><button class="btn ghost" id="copy">기록 JSON 복사</button></div>
+    <pre id="jsonOut" hidden></pre>
+  </details>
+</div></section>
+
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="who"><div class="ava" id="sAva"></div><div><h3 id="sTitle"></h3><div class="note" id="sWho"></div></div></div>
+  <div id="sBody"></div>
+</div></div>
+<div class="loading" id="loading" hidden><div><h2>카메라를 준비하고 있어요</h2><p class="lead" id="loadMsg">잠시만 기다려 주세요.</p></div></div>
+
+<script>
+{
+const T=['R','I','A','S','E','C'],TN=['현실형','탐구형','예술형','사회형','진취형','관습형'];
+const M=[[1.1428,.2742,.2057,.0228,.1142,.24],[.2487,1.0362,.1088,.2020,.1606,.2435],[.2033,.1186,1.1299,.3446,.1977,.0056],[.0204,.1989,.3112,1.0204,.3616,.1326],[.0928,.1438,.1624,.2877,.9280,.3851],[.2105,.2355,.005,.1303,.4160,1.0025]];
+// anchors: x,y in AR target units (map width = 1); px,py on the 2000x1414 map image
+const A={sci:{x:-.0207,y:.0815,px:959,py:544},field:{x:-.1693,y:-.0043,px:662,py:716},art:{x:.1278,y:-.0043,px:1256,py:716},care:{x:-.0207,y:-.0901,px:959,py:887},lib:{x:.2762,y:-.0901,px:1553,py:887},coun:{x:.1278,y:-.1759,px:1256,py:1059}};
+const ROOMS=[
+ {id:'sci',name:'과학실',t:1,fl:'#cfe6ff',wl:'#7fb0e6',npc:'과학 동아리 지우',q:'과학실 화분이 시들시들해졌어. 우리 어떻게 하면 좋을까?',
+  o:[['흙이랑 잎을 돋보기로 관찰해서 원인을 찾아볼래',1],['물 주는 장치를 직접 고쳐 볼래',0],['친구들이랑 화분 돌봄 모둠을 만들자고 할래',3],['물 주는 날짜를 표로 정리해서 붙일래',5]],find:'현미경으로 양파 껍질을 봤더니 작은 방들이 줄지어 있었어요!'},
+ {id:'art',name:'미술실',t:2,fl:'#ffe0ec',wl:'#e897b6',npc:'축제 준비위원 하린',q:'다음 주 학교 축제 포스터를 만들어야 해. 너는 어떤 일을 맡고 싶어?',
+  o:[['포스터 그림이랑 색깔을 디자인할래',2],['포스터를 어디에 붙일지 정하고 홍보할래',4],['축제 날짜와 장소를 빠짐없이 적을래',5],['포스터를 세울 튼튼한 판을 만들래',0]],find:'물감 세 가지를 섞어서 아무도 본 적 없는 색을 만들었어요!'},
+ {id:'lib',name:'도서관',t:5,fl:'#fff1c9',wl:'#e0b64a',npc:'도서 도우미 서준',q:'도서관 책이 뒤죽박죽 섞여 있어. 어떻게 도와줄래?',
+  o:[['책 번호 순서대로 꽂아서 정리할래',5],['흔들리는 책장을 고쳐서 튼튼하게 할래',0],['재미있는 책을 골라 짧은 연극으로 만들래',2],['친구들이 책을 잘 찾도록 안내 방송을 맡을래',4]],find:'오래된 졸업 앨범에서 선생님의 어릴 적 사진을 찾았어요!'},
+ {id:'field',name:'운동장',t:0,fl:'#d9f2d0',wl:'#8cc77a',npc:'자전거 타던 민호',q:'앗, 자전거 체인이 빠졌어! 옆에 있던 친구도 넘어졌네.',
+  o:[['공구로 체인을 직접 끼워 볼래',0],['체인이 왜 빠지는지 구조를 살펴볼래',1],['넘어진 친구가 괜찮은지 먼저 볼래',3],['다 고치면 자전거를 멋지게 꾸며 줄래',2]],find:'운동장 옆 화단에서 방울토마토를 땄어요!'},
+ {id:'care',name:'보건실',t:3,fl:'#e6f7f5',wl:'#79c9bf',npc:'보건 선생님',q:'오늘 전학 온 친구가 보건실에 혼자 앉아 있어. 어떻게 할래?',
+  o:[['먼저 다가가서 말을 걸고 학교를 안내할래',3],['환영 카드를 예쁘게 그려 줄래',2],['반 친구들을 모아 환영 파티를 열래',4],['그 친구가 좋아하는 걸 알아보고 공통점을 찾을래',1]],find:'보건 선생님께 붕대 감는 법을 배웠어요!'},
+ {id:'coun',name:'학생회실',t:4,fl:'#ffe3cf',wl:'#ef9a62',npc:'학생회장 다은',q:'학급 바자회가 열렸어! 너는 무슨 일을 하고 싶어?',
+  o:[['손님을 불러 모으고 물건을 팔래',4],['판매 장부에 돈과 물건을 정확히 적을래',5],['어떤 물건이 잘 팔리는지 조사할래',1],['모은 돈을 어디에 기부할지 친구들과 이야기할래',3]],find:'학생회장 선거 연설 원고를 구경했어요!'}];
+const ITEMS=[['공구 세트',0],['돋보기',1],['물감 팔레트',2],['응원 배지',3],['확성기',4],['정리 파일',5]];
+const INFO=[
+ ['만들고 고치는 탐험가','손과 도구로 직접 해 보는 걸 좋아해요.','엔지니어, 요리사, 운동선수, 파일럿, 농부'],
+ ['궁금한 건 못 참는 과학자','왜 그런지 관찰하고 알아내는 걸 좋아해요.','과학자, 의사, 프로그래머, 수의사'],
+ ['상상력이 반짝이는 예술가','나만의 생각을 그림, 글, 소리로 표현해요.','디자이너, 웹툰 작가, 음악가, 배우'],
+ ['친구를 돕는 따뜻한 마음','사람들과 함께하고 돕는 일에 기뻐해요.','선생님, 간호사, 상담사, 사회복지사'],
+ ['앞장서는 리더','사람들을 이끌고 새로운 일을 시작해요.','CEO, 아나운서, 마케터, 변호사'],
+ ['꼼꼼한 정리왕','차근차근 계획하고 정확하게 정리해요.','회계사, 사서, 공무원, 은행원']];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S,mode='2d';
+const reset=m=>{mode=m;S={mode:m,visited:[],log:[],bag:[],t0:Date.now(),open:0}};
+const add=(kind,detail,t,w,ms)=>S.log.push({n:S.log.length+1,kind,detail,type:T[t],t,w,ms:ms??null,at:Date.now()-S.t0,mode});
+
+const show=id=>{for(const s of $$('.screen'))s.hidden=s.id!==id;$('#arLayer').hidden=id!=='ar';window.scrollTo(0,0)};
+const prog=n=>{$('#prog').innerHTML=ROOMS.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')};
+const refresh=()=>{
+  const v=S.visited,all=v.length===ROOMS.length;
+  const chips=ROOMS.map(r=>`<button data-id="${r.id}" class="${v.includes(r.id)?'done':''}">${r.name}${v.includes(r.id)?' ✓':''}</button>`).join('');
+  $('#chips2d').innerHTML=chips;$('#chipsAR').innerHTML=chips;
+  $('#map2d').innerHTML='<img src="map.png" alt="학교 지도">'+ROOMS.map(r=>`<button class="spot${v.includes(r.id)?' done':''}" data-id="${r.id}" style="left:${A[r.id].px/20}%;top:${A[r.id].py/14.14}%" aria-label="${r.name}">${v.includes(r.id)?'✓':'!'}</button>`).join('');
+  for(const b of $$('.toBag'))b.hidden=!all;
+  for(const e of $$('.pTitle'))e.textContent=all?'모든 친구를 도와줬어!':v.length?'다음엔 어디로 가 볼까?':'어디로 가 볼까?';
+  for(const e of $$('.pHint'))e.textContent=all?'이제 가방을 챙기러 가요.':'가고 싶은 장소의 느낌표를 눌러 보세요.';
+  prog(v.length);arMarks();
+};
+
+/* ---------- 미션 ---------- */
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const sheet=(r,html)=>{$('#sAva').style.background=r.fl;$('#sAva').style.border=`3px solid ${r.wl}`;$('#sAva').textContent=r.name[0];
+  $('#sTitle').textContent=r.name;$('#sWho').textContent=r.npc;$('#sBody').innerHTML=html;$('#sheet').dataset.room=r.id;$('#sheet').hidden=false;$('#sBody').querySelector('button')?.focus()};
+const closeSheet=()=>{$('#sheet').hidden=true;refresh()};
+const openRoom=id=>{
+  if(!$('#sheet').hidden)return;
+  const r=ROOMS.find(x=>x.id===id);if(!r)return;
+  if(S.visited.includes(id)){sheet(r,`<div class="say">벌써 도와줘서 고마워! 다른 친구들도 기다리고 있어.</div><button class="btn" data-act="close">돌아가기</button>`);return}
+  const ord=S.visited.length;add('장소 방문',`${ord+1}번째로 ${r.name} 선택`,r.t,Math.max(.5,1-.1*ord));
+  S.visited.push(id);S.open=Date.now();
+  sheet(r,`<div class="say">${esc(r.q)}</div><div class="opts">${shuffle(r.o.map((o,i)=>[...o,i])).map(o=>`<button data-act="pick" data-i="${o[2]}">${esc(o[0])}</button>`).join('')}</div>`);
+};
+$('#sheet').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b){if(e.target.id==='sheet'&&!$('#sBody [data-act=pick]'))closeSheet();return}
+  const r=ROOMS.find(x=>x.id===$('#sheet').dataset.room);
+  if(b.dataset.act==='pick'){const o=r.o[+b.dataset.i];add('미션 선택',`${r.name}: ${o[0]}`,o[1],1,Date.now()-S.open);
+    sheet(r,`<p class="flash">좋은 생각이야, 고마워!</p><div class="say">${esc(r.name)}에 조금 더 머물러 볼래?</div><div class="row"><button class="btn sun" data-act="stay">더 둘러보기</button><button class="btn ghost" data-act="close">다른 곳으로 가기</button></div>`)}
+  else if(b.dataset.act==='stay'){add('더 둘러보기',`${r.name}에 더 머묾`,r.t,.5);
+    sheet(r,`<p class="flash">발견!</p><div class="say">${esc(r.find)}</div><button class="btn" data-act="close">돌아가기</button>`)}
+  else if(b.dataset.act==='close')closeSheet();
+});
+const onPick=e=>{const g=e.target.closest('[data-id]');if(g)openRoom(g.dataset.id)};
+$('#map2d').addEventListener('click',onPick);$('#chips2d').addEventListener('click',onPick);$('#chipsAR').addEventListener('click',onPick);
+for(const b of $$('.toBag'))b.addEventListener('click',()=>{stopAR();show('bag');renderBag()});
+
+/* ---------- AR ---------- */
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
+let arReady=false;
+const arScene=()=>`<a-scene mindar-image="imageTargetSrc: map.mind; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0001; filterBeta: 0.001" color-space="sRGB" renderer="colorManagement: true" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" loading-screen="enabled: false">
+  <a-assets></a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false" cursor="fuse: false; rayOrigin: mouse" raycaster="far: 10000; objects: .clickable"></a-camera>
+  <a-entity id="target" mindar-image-target="targetIndex: 0">
+  ${ROOMS.map(r=>`<a-entity position="${A[r.id].x} ${A[r.id].y} 0" rotation="90 0 0">
+     <a-cylinder radius="0.022" height="0.05" position="0 0.025 0" color="#2747c9"></a-cylinder>
+     <a-sphere radius="0.019" position="0 0.068 0" color="#ffd9b8"></a-sphere>
+     <a-sphere radius="0.02" position="0 0.077 -0.004" scale="1 .55 1" color="#3a2a22"></a-sphere>
+     <a-entity class="mark" data-room="${r.id}" position="0 0.13 0" animation="property: position; dir: alternate; dur: 800; loop: true; to: 0 0.15 0; easing: easeInOutSine">
+       <a-sphere class="ball" radius="0.021" color="#ff5d4f"></a-sphere>
+       <a-cylinder class="ex" radius="0.006" height="0.026" position="0 0.005 0.02" color="#ffffff"></a-cylinder>
+       <a-sphere class="ex" radius="0.005" position="0 -0.013 0.02" color="#ffffff"></a-sphere>
+     </a-entity>
+     <a-sphere class="clickable" data-room="${r.id}" radius="0.07" position="0 0.08 0" material="opacity: 0; transparent: true; depthWrite: false"></a-sphere>
+   </a-entity>`).join('')}
+  </a-entity></a-scene>`;
+const arMarks=()=>{if(!arReady||!S)return;for(const m of $$('#arWrap .mark')){const done=S.visited.includes(m.dataset.room);
+  m.querySelector('.ball')?.setAttribute('color',done?'#ffc83d':'#ff5d4f');for(const x of m.querySelectorAll('.ex'))x.setAttribute('visible',!done)}};
+const startAR=async()=>{
+  reset('ar');$('#loading').hidden=false;$('#loadMsg').textContent='AR 도구를 불러오는 중이에요.';
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('이 브라우저는 카메라를 쓸 수 없어요.');
+    if(!window.AFRAME)await loadScript('lib/aframe-v1.5.0.min.js');
+    if(!window.MINDAR?.IMAGE?.MindARThree&&!AFRAME.components['mindar-image'])await loadScript('lib/mindar-image-aframe.prod.js');
+    $('#loadMsg').textContent='카메라 사용을 허용해 주세요.';
+    $('#arWrap').innerHTML=arScene();show('ar');refresh();
+    const sc=$('#arWrap a-scene');
+    sc.addEventListener('arReady',()=>{arReady=true;$('#loading').hidden=true;arMarks()});
+    sc.addEventListener('arError',()=>arFail('카메라를 켤 수 없어요. 카메라 권한을 확인해 주세요.'));
+    const tg=$('#target');
+    tg.addEventListener('targetFound',()=>{$('#arHintText').textContent='친구 머리 위 느낌표를 눌러 보세요';if(!S.found){S.found=Date.now()-S.t0}});
+    tg.addEventListener('targetLost',()=>{$('#arHintText').textContent='학교 지도 전체가 화면에 들어오게 비춰 주세요'});
+    sc.addEventListener('click',e=>{const el=e.target.closest?.('[data-room]');if(el)openRoom(el.dataset.room)});
+    setTimeout(()=>{if(!arReady&&!$('#loading').hidden)$('#loadMsg').textContent='카메라가 켜지지 않으면 브라우저 주소창의 카메라 권한을 확인하거나, 카메라 없이 해 보세요.'},9000);
+  }catch(err){arFail(err.message)}
+};
+const arFail=msg=>{$('#loading').hidden=false;$('#loading').innerHTML=`<div><h2>AR을 시작하지 못했어요</h2><p class="lead">${esc(msg)}</p><div class="row" style="justify-content:center"><button class="btn sun" id="fb2d">카메라 없이 하기</button></div></div>`;
+  $('#fb2d').onclick=()=>{stopAR();$('#loading').hidden=true;resetLoading();S.mode=mode='2d';show('play2d');refresh()}};
+const resetLoading=()=>{$('#loading').innerHTML='<div><h2>카메라를 준비하고 있어요</h2><p class="lead" id="loadMsg">잠시만 기다려 주세요.</p></div>'};
+const stopAR=()=>{const sc=$('#arWrap a-scene');if(sc){try{sc.systems['mindar-image-system'].stop()}catch(_){}
+  for(const v of $$('video'))try{v.srcObject?.getTracks().forEach(t=>t.stop());v.remove()}catch(_){}
+  $('#arWrap').innerHTML=''}arReady=false;$('#arLayer').hidden=true};
+$('#exitAR').addEventListener('click',()=>{stopAR();mode='2d';show('play2d');refresh()});
+
+/* ---------- 가방 ---------- */
+const icon=t=>['<path d="M14 42l20-20m-4-8a8 8 0 1 0 12 12l-6-6z" stroke="#2747c9" stroke-width="5" fill="none" stroke-linecap="round"/>',
+ '<circle cx="24" cy="24" r="13" fill="#cfe6ff" stroke="#2747c9" stroke-width="5"/><path d="M34 34l12 12" stroke="#2747c9" stroke-width="6" stroke-linecap="round"/>',
+ '<path d="M28 8C14 8 6 18 6 28s8 18 18 16c6-1 2-8 8-9s16 2 18-8C52 16 42 8 28 8z" fill="#ffe0ec" stroke="#e897b6" stroke-width="3"/><circle cx="18" cy="22" r="4" fill="#ff5d4f"/><circle cx="30" cy="17" r="4" fill="#ffc83d"/><circle cx="40" cy="24" r="4" fill="#2747c9"/>',
+ '<circle cx="28" cy="24" r="16" fill="#ffc83d" stroke="#ef9a62" stroke-width="3"/><path d="M20 38l-4 14 12-6 12 6-4-14" fill="#ff5d4f"/><path d="M21 24l5 5 9-10" stroke="#fff" stroke-width="4" fill="none"/>',
+ '<path d="M10 22h8l22-12v36L18 34h-8z" fill="#ff5d4f"/><path d="M46 20q6 8 0 16" stroke="#ff5d4f" stroke-width="4" fill="none"/>',
+ '<rect x="10" y="10" width="36" height="40" rx="4" fill="#fff1c9" stroke="#e0b64a" stroke-width="3"/><path d="M18 22h20M18 30h20M18 38h12" stroke="#b07a3b" stroke-width="3"/>'][t];
+const renderBag=()=>{$('#items').innerHTML=ITEMS.map((it,i)=>`<button class="item${S.bag.includes(i)?' sel':''}" data-i="${i}" aria-pressed="${S.bag.includes(i)}"><svg viewBox="0 0 56 56">${icon(it[1])}</svg><span>${it[0]}</span></button>`).join('');
+  $('#finish').disabled=S.bag.length!==3;$('#finish').textContent=`탐험 끝내기 (${S.bag.length}/3)`};
+$('#items').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
+  if(S.bag.includes(i))S.bag=S.bag.filter(x=>x!==i);else if(S.bag.length<3)S.bag.push(i);renderBag()});
+$('#finish').addEventListener('click',()=>{S.bag.forEach(i=>add('가방 물건',ITEMS[i][0],ITEMS[i][1],.7));showResult()});
+
+/* ---------- 점수·결과 ---------- */
+const score=()=>{const e=[0,0,0,0,0,0];for(const l of S.log)e[l.t]+=l.w;const s=T.map((_,j)=>e.reduce((a,v,t)=>a+v*M[t][j],0));const mx=Math.max(...s)||1;return{e,s,p:s.map(v=>v/mx*100)}};
+let lastP=[0,0,0,0,0,0];
+const hexDraw=()=>{const g=$('#hex'),W=g.clientWidth,H=g.clientHeight;if(!W)return;const cx=W/2,cy=H/2,R=Math.min(W,H)/2-(W<520?34:46),small=W<380;
+  const P=(i,f)=>[cx+R*f*Math.cos((-90+i*60)*Math.PI/180),cy+R*f*Math.sin((-90+i*60)*Math.PI/180)];const ring=f=>T.map((_,i)=>P(i,f).join(',')).join(' ');
+  g.innerHTML=[.25,.5,.75,1].map(f=>`<polygon points="${ring(f)}" fill="none" stroke="#dde2f2" stroke-width="${f==1?2:1}"/>`).join('')+T.map((_,i)=>{const[x,y]=P(i,1);return`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#dde2f2"/>`}).join('')+
+   `<polygon points="${T.map((_,i)=>P(i,Math.max(.04,lastP[i]/100)).join(',')).join(' ')}" fill="rgba(255,93,79,.28)" stroke="#ff5d4f" stroke-width="3" stroke-linejoin="round"/>`+
+   T.map((t,i)=>{const[x,y]=P(i,1.17);return`<text x="${x}" y="${y+5}" text-anchor="middle" font-family="Jua" font-size="${small?14:16}" fill="#18203f">${small?t:t+' '+TN[i]}</text>`}).join('')};
+const hexObs=new ResizeObserver(hexDraw);hexObs.observe($('#hexFig'));
+const showResult=()=>{const{e,s,p}=score();lastP=p;const rank=T.map((_,i)=>i).sort((a,b)=>s[b]-s[a]),top=rank.slice(0,3);
+  $('#code').textContent=top.map(i=>T[i]).join('');
+  $('#codeLine').textContent=`가장 두드러진 모습은 ${TN[top[0]]}, 그다음은 ${TN[top[1]]}과 ${TN[top[2]]}이에요. 오늘 한 번의 탐험 결과이니, 다음에 하면 달라질 수도 있어요.`;
+  $('#bars').innerHTML=rank.map(i=>`<div class="bar"><span>${T[i]} ${TN[i]}</span><span class="track"><i style="width:${p[i].toFixed(0)}%"></i></span><span>${p[i].toFixed(0)}</span></div>`).join('');
+  $('#cards').innerHTML=top.map((i,k)=>`<div class="card"><div class="note">${k+1}순위 · ${T[i]} ${TN[i]}</div><b>${INFO[i][0]}</b><p style="margin:6px 0">${INFO[i][1]}</p><div class="note">이런 직업이 있어요: ${INFO[i][2]}</div></div>`).join('');
+  $('#vec').innerHTML=`<thead><tr><th></th>${T.map(t=>`<th class="n">${t}</th>`).join('')}</tr></thead><tbody><tr><td>원증거 e</td>${e.map(v=>`<td class="n">${v.toFixed(2)}</td>`).join('')}</tr><tr><td>가중 점수 s</td>${s.map(v=>`<td class="n">${v.toFixed(3)}</td>`).join('')}</tr><tr><td>상대 점수</td>${p.map(v=>`<td class="n">${v.toFixed(0)}</td>`).join('')}</tr></tbody>`;
+  $('#log').innerHTML=`<thead><tr><th>#</th><th>행동</th><th>내용</th><th>유형</th><th class="n">w</th><th class="n">응답(초)</th></tr></thead><tbody>${S.log.map(l=>`<tr><td>${l.n}</td><td>${esc(l.kind)}</td><td>${esc(l.detail)}</td><td>${l.type}</td><td class="n">${l.w.toFixed(1)}</td><td class="n">${l.ms==null?'':(l.ms/1000).toFixed(1)}</td></tr>`).join('')}</tbody>`;
+  $('#mat').innerHTML=`<thead><tr><th></th>${T.map(t=>`<th class="n">${t}</th>`).join('')}<th class="n">합계</th></tr></thead><tbody>${M.map((r,i)=>`<tr><th>${T[i]}</th>${r.map((v,j)=>`<td class="n${i==j?' diag':''}">${v.toFixed(4)}</td>`).join('')}<td class="n">${r.reduce((a,b)=>a+b,0).toFixed(4)}</td></tr>`).join('')}</tbody>`;
+  $('#jsonOut').hidden=true;show('result');prog(6);hexDraw()};
+$('#copy').addEventListener('click',async()=>{const{e,s,p}=score();
+  const txt=JSON.stringify({code:$('#code').textContent,mode:S.mode,targetFoundMs:S.found??null,evidence:e,weighted:s.map(v=>+v.toFixed(4)),relative:p.map(v=>+v.toFixed(1)),order:S.visited,log:S.log},null,1);
+  $('#jsonOut').textContent=txt;$('#jsonOut').hidden=false;
+  try{await navigator.clipboard.writeText(txt);$('#copy').textContent='복사했어요'}catch(_){$('#copy').textContent='아래 내용을 직접 복사하세요'}
+  setTimeout(()=>$('#copy').textContent='기록 JSON 복사',2200)});
+
+/* ---------- 시작 ---------- */
+$('#startAR').addEventListener('click',startAR);
+$('#start2D').addEventListener('click',()=>{reset('2d');show('play2d');refresh()});
+$('#again').addEventListener('click',()=>{$('#teacher').open=false;show('intro');prog(0)});
+$('#demo').addEventListener('click',()=>{reset('demo');const b=Math.random()*6|0;
+  shuffle(ROOMS).sort((x,y)=>(y.t===b)-(x.t===b)).forEach((r,ord)=>{add('장소 방문',`${ord+1}번째로 ${r.name} 선택`,r.t,Math.max(.5,1-.1*ord));S.visited.push(r.id);
+    const o=(Math.random()<.6&&r.o.find(x=>x[1]===b))||r.o[Math.random()*4|0];add('미션 선택',`${r.name}: ${o[0]}`,o[1],1,1500+Math.random()*6000|0);
+    if(r.t===b||Math.random()<.3)add('더 둘러보기',`${r.name}에 더 머묾`,r.t,.5)});
+  S.bag=[ITEMS.findIndex(x=>x[1]===b),...shuffle([0,1,2,3,4,5].filter(i=>ITEMS[i][1]!==b)).slice(0,2)];
+  S.bag.forEach(i=>add('가방 물건',ITEMS[i][0],ITEMS[i][1],.7));showResult()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden&&!$('#sBody [data-act=pick]'))closeSheet()});
+prog(0);
+}
+</script>
+</body>
+</html>
